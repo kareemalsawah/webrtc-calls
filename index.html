@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>P2P Video Call</title>
+    <title>P2P Audio Call</title>
     <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
     <style>
         * {
@@ -168,28 +168,46 @@
 
         .video-wrapper {
             position: relative;
-            background: #000;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             border-radius: 12px;
             overflow: hidden;
             aspect-ratio: 16/9;
+            display: flex;
+            align-items: center;
+            justify-content: center;
         }
 
-        .video-wrapper video {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-        }
-
-        .video-label {
-            position: absolute;
-            top: 10px;
-            left: 10px;
-            background: rgba(0,0,0,0.7);
+        .audio-indicator {
+            text-align: center;
             color: white;
-            padding: 5px 15px;
-            border-radius: 20px;
-            font-size: 14px;
+        }
+
+        .audio-icon {
+            font-size: 80px;
+            margin-bottom: 20px;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        .audio-label {
+            font-size: 24px;
             font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        .audio-status {
+            font-size: 16px;
+            opacity: 0.9;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                transform: scale(1);
+                opacity: 1;
+            }
+            50% {
+                transform: scale(1.1);
+                opacity: 0.8;
+            }
         }
 
         .controls {
@@ -238,7 +256,7 @@
 </head>
 <body>
     <div class="container">
-        <h1>🎥 P2P Video Call</h1>
+        <h1>🎧 P2P Audio Call</h1>
         
         <div id="status" class="status connecting">
             Connecting to PeerJS server...
@@ -269,21 +287,26 @@
 
         <div class="video-container">
             <div class="video-wrapper">
-                <video id="localVideo" autoplay muted playsinline></video>
-                <div class="video-label">You</div>
+                <div class="audio-indicator" id="localAudio">
+                    <div class="audio-icon">🎤</div>
+                    <div class="audio-label">You</div>
+                    <div class="audio-status" id="localStatus">Ready</div>
+                </div>
             </div>
             <div class="video-wrapper">
-                <video id="remoteVideo" autoplay playsinline></video>
-                <div class="video-label">Remote</div>
+                <div class="audio-indicator" id="remoteAudio">
+                    <div class="audio-icon">🔊</div>
+                    <div class="audio-label">Remote</div>
+                    <div class="audio-status" id="remoteStatus">Waiting...</div>
+                </div>
             </div>
         </div>
+
+        <audio id="remoteAudioElement" autoplay></audio>
 
         <div class="controls">
             <button id="muteBtn" class="control-btn mute" onclick="toggleMute()">
                 🎤
-            </button>
-            <button id="videoBtn" class="control-btn mute" onclick="toggleVideo()">
-                📹
             </button>
         </div>
     </div>
@@ -293,7 +316,6 @@
         let localStream;
         let currentCall;
         let isMuted = false;
-        let isVideoOff = false;
 
         // Initialize PeerJS
         function initializePeer() {
@@ -334,13 +356,12 @@
         async function getLocalStream() {
             try {
                 localStream = await navigator.mediaDevices.getUserMedia({
-                    video: true,
+                    video: false,
                     audio: true
                 });
-                document.getElementById('localVideo').srcObject = localStream;
             } catch (err) {
                 console.error('Error accessing media devices:', err);
-                updateStatus('Error: Could not access camera/microphone', 'error');
+                updateStatus('Error: Could not access microphone', 'error');
             }
         }
 
@@ -362,7 +383,9 @@
             currentCall = call;
 
             call.on('stream', (remoteStream) => {
-                document.getElementById('remoteVideo').srcObject = remoteStream;
+                document.getElementById('remoteAudioElement').srcObject = remoteStream;
+                document.getElementById('remoteStatus').textContent = 'Connected';
+                document.getElementById('localStatus').textContent = 'In call';
                 updateStatus('Connected! Call in progress.', 'connected');
                 document.getElementById('callBtn').classList.add('hidden');
                 document.getElementById('hangupBtn').classList.remove('hidden');
@@ -384,7 +407,9 @@
                 currentCall.close();
                 currentCall = null;
             }
-            document.getElementById('remoteVideo').srcObject = null;
+            document.getElementById('remoteAudioElement').srcObject = null;
+            document.getElementById('remoteStatus').textContent = 'Waiting...';
+            document.getElementById('localStatus').textContent = 'Ready';
             document.getElementById('callBtn').classList.remove('hidden');
             document.getElementById('hangupBtn').classList.add('hidden');
             updateStatus('Call ended. Ready for next call.', 'connected');
@@ -400,19 +425,6 @@
                 const btn = document.getElementById('muteBtn');
                 btn.classList.toggle('active', isMuted);
                 btn.textContent = isMuted ? '🔇' : '🎤';
-            }
-        }
-
-        // Toggle video
-        function toggleVideo() {
-            if (localStream) {
-                isVideoOff = !isVideoOff;
-                localStream.getVideoTracks().forEach(track => {
-                    track.enabled = !isVideoOff;
-                });
-                const btn = document.getElementById('videoBtn');
-                btn.classList.toggle('active', isVideoOff);
-                btn.textContent = isVideoOff ? '📹❌' : '📹';
             }
         }
 
